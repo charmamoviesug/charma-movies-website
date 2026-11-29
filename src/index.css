@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #0b0a0c;
+    color: #f6f2ec;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Subtle custom scrollbar for horizontal poster rails */
+.cinema-rail-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(246, 242, 236, 0.16) transparent;
+}
+
+.cinema-rail-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.cinema-rail-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cinema-rail-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(246, 242, 236, 0.16);
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

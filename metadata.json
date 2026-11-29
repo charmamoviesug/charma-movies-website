@@ -1,0 +1,8 @@
+{
+  "name": "Remix MAD Movies",
+  "description": "MAD Movies — Curated cinema discovery, live catalog propagation, and instant film search with real trailer previews.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
