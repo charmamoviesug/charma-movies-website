@@ -449,14 +449,18 @@ async function fetchYoCinemaJson<T>(pathAndQuery: string, timeoutMs = FETCH_TIME
   throw lastError instanceof Error ? lastError : new Error('YoCinema request failed');
 }
 
-async function fetchAxisJson<T>(pathAndQuery: string, timeoutMs = FETCH_TIMEOUT_MS): Promise<T> {
+async function fetchAxisJson<T>(
+  pathAndQuery: string,
+  timeoutMs = FETCH_TIMEOUT_MS,
+  maxAttempts = 3
+): Promise<T> {
   const apiKey = getYoCinemaApiKey();
   if (!apiKey) {
     throw new Error('YOCINEMA_API_KEY missing');
   }
 
   let lastError: unknown;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -487,7 +491,7 @@ async function fetchAxisJson<T>(pathAndQuery: string, timeoutMs = FETCH_TIMEOUT_
         status >= 500 ||
         status === 429 ||
         /verification|unreachable|timeout|network/i.test(msg);
-      if (attempt < 2 && isTransient) {
+      if (attempt + 1 < maxAttempts && isTransient) {
         await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 350 : 950));
         continue;
       }
@@ -907,6 +911,37 @@ async function fetchAxisFeed(
   }
 }
 
+async function enrichAxisSpotlightBackdrops(items: Movie[], limit: number): Promise<Movie[]> {
+  if (items.length === 0 || limit <= 0) return items;
+  const targetSlice = items.slice(0, limit);
+  const enrichedSlice = await mapWithConcurrency(targetSlice, 2, async (movie) => {
+    if (!movie.detailPath) return movie;
+    try {
+      const detail = await fetchAxisJson<Record<string, unknown>>(
+        `/api/details/${encodeURIComponent(movie.detailPath)}`,
+        3500,
+        1
+      );
+      const trailerObj =
+        detail.trailer && typeof detail.trailer === 'object'
+          ? (detail.trailer as Record<string, unknown>)
+          : undefined;
+      const widescreen = safeImageUrl(detail.bannerImage ?? trailerObj?.cover);
+      if (widescreen) {
+        return {
+          ...movie,
+          backdropUrl: widescreen,
+          trailerUrl: movie.trailerUrl ?? safeImageUrl(trailerObj?.url),
+        };
+      }
+    } catch {
+      // Keep original cover if detail fetch fails or times out
+    }
+    return movie;
+  });
+  return [...enrichedSlice, ...items.slice(limit)];
+}
+
 function normalizeSections(rawSections: Record<string, unknown> | undefined): CatalogSections {
   const normList = (val: unknown): Movie[] =>
     Array.isArray(val) ? val.map((item) => normalizeMovie(item as Record<string, unknown>)) : [];
@@ -1030,12 +1065,42 @@ export async function getCatalog(forceRefresh = false): Promise<CatalogResponse>
 
   inflightCatalog = (async () => {
     try {
-      const [primaryRaw, yoCinemaAll, axisTrending, axisNigerian] = await Promise.all([
+      const [primaryRaw, yoCinemaAll, axisTrendingRaw, axisNigerianRaw] = await Promise.all([
         fetchUpstreamJson<Record<string, unknown>>('/api/tmdb/catalog'),
         fetchAllYoCinemaMovies(),
         fetchAxisFeed('/api/trending?limit=24', 'non-nigerian'),
         fetchAxisFeed('/api/browse?country=Nigeria&sort=Latest&type=movie&limit=24', 'Nigeria'),
       ]);
+
+      const enrichmentPromise = Promise.all([
+        enrichAxisSpotlightBackdrops(axisTrendingRaw, 4),
+        enrichAxisSpotlightBackdrops(axisNigerianRaw, 3),
+      ]);
+
+      const fastRace = await Promise.race([
+        enrichmentPromise,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 1800)),
+      ]);
+
+      const [axisTrending, axisNigerian] = fastRace ?? [axisTrendingRaw, axisNigerianRaw];
+      if (!fastRace) {
+        void enrichmentPromise
+          .then(([enrichedTrending, enrichedNigerian]) => {
+            if (!catalogCache) return;
+            catalogCache = {
+              data: {
+                ...catalogCache.data,
+                sections: {
+                  ...catalogCache.data.sections,
+                  nonTranslated: enrichedTrending,
+                  nigerian: enrichedNigerian,
+                },
+              },
+              fetchedAt: catalogCache.fetchedAt,
+            };
+          })
+          .catch(() => {});
+      }
 
       const sections = normalizeSections(primaryRaw.sections as Record<string, unknown> | undefined);
       sections.nonTranslated = axisTrending;

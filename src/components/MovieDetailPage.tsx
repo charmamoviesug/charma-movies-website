@@ -179,6 +179,15 @@ export function MovieDetailPage({
     if (activeDownloadCandidate) {
       triggerFileDownload(activeDownloadCandidate, downloadFilenameBase, {
         resumable: isResumableYoCinema,
+        movie: activeMovie,
+        subtitle: activeMovie.vjName ?? activeMovie.quality,
+        sourceMeta: {
+          movieId: activeMovie.id,
+          type: activeMovie.type,
+          detailPath: activeMovie.detailPath,
+          season: activeMovie.type === 'series' ? activeSeason : undefined,
+          episode: activeMovie.type === 'series' ? 1 : undefined,
+        },
       });
       return;
     }
@@ -196,6 +205,15 @@ export function MovieDetailPage({
       if (target) {
         triggerFileDownload(target, downloadFilenameBase, {
           resumable: isResumableYoCinema,
+          movie: activeMovie,
+          subtitle: activeMovie.vjName ?? activeMovie.quality,
+          sourceMeta: {
+            movieId: activeMovie.id,
+            type: activeMovie.type,
+            detailPath: activeMovie.detailPath,
+            season: activeMovie.type === 'series' ? activeSeason : undefined,
+            episode: activeMovie.type === 'series' ? 1 : undefined,
+          },
         });
       }
     } finally {
@@ -239,9 +257,23 @@ export function MovieDetailPage({
     }
 
     const filename = `${activeMovie.title}_S${ep.seasonNumber}_E${ep.episodeNumber}`;
+    const epSubtitle = `S${String(ep.seasonNumber).padStart(2, '0')} E${String(
+      ep.episodeNumber
+    ).padStart(2, '0')}`;
+    const epSourceMeta = {
+      movieId: activeMovie.id,
+      type: 'series' as const,
+      detailPath: activeMovie.detailPath,
+      season: ep.seasonNumber,
+      episode: ep.episodeNumber,
+    };
+
     if (ep.downloadUrl || ep.videoUrl) {
       triggerFileDownload(ep.downloadUrl ?? ep.videoUrl, filename, {
         resumable: isResumableYoCinema,
+        movie: activeMovie,
+        subtitle: epSubtitle,
+        sourceMeta: epSourceMeta,
       });
       return;
     }
@@ -259,6 +291,9 @@ export function MovieDetailPage({
       if (target) {
         triggerFileDownload(target, filename, {
           resumable: isResumableYoCinema,
+          movie: activeMovie,
+          subtitle: epSubtitle,
+          sourceMeta: epSourceMeta,
         });
       }
     } finally {

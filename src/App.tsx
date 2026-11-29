@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CommunityWelcomeModal } from './components/CommunityWelcomeModal';
 import { CuratedEditorialSection } from './components/CuratedEditorialSection';
 import { DownloadProgressToast } from './components/DownloadProgressToast';
+import { DownloadsPage } from './components/DownloadsPage';
 import { FavoritesPage } from './components/FavoritesPage';
 import { Footer, type LegalPageKind } from './components/Footer';
 import { GenreShelfBar } from './components/GenreShelfBar';
@@ -25,6 +26,7 @@ import { useCatalog } from './hooks/useCatalog';
 import { useMovieSearch } from './hooks/useMovieSearch';
 import { useWatchHistory } from './hooks/useWatchHistory';
 import { useWatchlist } from './hooks/useWatchlist';
+import { subscribeDownloads, type DownloadItem } from './services/downloadManager';
 import {
   fetchMovieDetails,
   resolveAndDownloadMovie,
@@ -45,6 +47,7 @@ type AppView =
   | 'search'
   | 'sports'
   | 'history'
+  | 'downloads'
   | 'favorites'
   | 'detail'
   | 'player'
@@ -59,6 +62,8 @@ interface DownloadModalState {
   title: string;
   subtitle?: string;
   filenameBase: string;
+  movie?: Movie;
+  episode?: EpisodeItem;
   qualities: StreamQualityOption[];
   isLoading: boolean;
   error: string | null;
@@ -86,6 +91,11 @@ export default function App() {
   const [shareMovie, setShareMovie] = useState<Movie | null>(null);
   const [showWelcomeModal, setShowWelcomeModal] = useState<boolean>(true);
   const [initialSportsMatch, setInitialSportsMatch] = useState<SportsMatch | null>(null);
+  const [downloads, setDownloads] = useState<DownloadItem[]>([]);
+
+  useEffect(() => {
+    return subscribeDownloads(setDownloads);
+  }, []);
 
   const deepLinkAppliedRef = useRef<boolean>(false);
 
@@ -176,7 +186,8 @@ export default function App() {
       view === 'home' ||
       view === 'search' ||
       view === 'favorites' ||
-      view === 'history'
+      view === 'history' ||
+      view === 'downloads'
     ) {
       setReturnView(view);
     }
@@ -189,7 +200,8 @@ export default function App() {
       view === 'home' ||
       view === 'search' ||
       view === 'favorites' ||
-      view === 'history'
+      view === 'history' ||
+      view === 'downloads'
     ) {
       setReturnView(view);
     }
@@ -231,6 +243,8 @@ export default function App() {
         title: movie.title,
         subtitle,
         filenameBase,
+        movie,
+        episode,
         qualities: preloadedQualities,
         isLoading: false,
         error: null,
@@ -243,6 +257,8 @@ export default function App() {
       title: movie.title,
       subtitle,
       filenameBase,
+      movie,
+      episode,
       qualities: [],
       isLoading: true,
       error: null,
@@ -305,6 +321,11 @@ export default function App() {
     setView('history');
   };
 
+  const openDownloadsScreen = () => {
+    setInitialSportsMatch(null);
+    setView('downloads');
+  };
+
   const openFavoritesScreen = () => {
     setInitialSportsMatch(null);
     setView('favorites');
@@ -329,12 +350,14 @@ export default function App() {
       <Navbar
         favoritesCount={watchlist.length}
         historyCount={history.length}
+        downloadsCount={downloads.length}
         activeView={view}
         onNavigateHome={navigateHome}
         onNavigateSection={navigateSection}
         onOpenSearch={openSearchScreen}
         onOpenSports={() => openSportsScreen(null)}
         onOpenHistory={openHistoryScreen}
+        onOpenDownloads={openDownloadsScreen}
         onOpenFavorites={openFavoritesScreen}
       />
 
@@ -530,6 +553,14 @@ export default function App() {
           />
         )}
 
+        {view === 'downloads' && (
+          <DownloadsPage
+            downloads={downloads}
+            onBack={navigateHome}
+            onSelectMovie={openDetails}
+          />
+        )}
+
         {view === 'favorites' && (
           <FavoritesPage
             watchlist={watchlist}
@@ -620,9 +651,30 @@ export default function App() {
         error={downloadModal.error}
         onSelectQuality={(quality) => {
           const url = quality.downloadUrl ?? quality.url;
+          const modalMovie = downloadModal.movie;
+          const modalEp = downloadModal.episode;
+          const qualityLabel = `${quality.resolution}p`;
+          const subLabel = downloadModal.subtitle
+            ? `${downloadModal.subtitle} · ${qualityLabel}`
+            : qualityLabel;
           triggerFileDownload(
             url,
-            `${downloadModal.filenameBase}_${quality.resolution}p`
+            `${downloadModal.filenameBase}_${quality.resolution}p`,
+            {
+              resumable: true,
+              movie: modalMovie,
+              subtitle: subLabel,
+              sourceMeta: modalMovie
+                ? {
+                    movieId: modalMovie.id,
+                    type: modalMovie.type,
+                    detailPath: modalMovie.detailPath,
+                    season: modalEp?.seasonNumber ?? (modalMovie.type === 'series' ? 1 : undefined),
+                    episode: modalEp?.episodeNumber ?? (modalMovie.type === 'series' ? 1 : undefined),
+                    resolution: quality.resolution,
+                  }
+                : undefined,
+            }
           );
           setDownloadModal(INITIAL_MODAL_STATE);
         }}

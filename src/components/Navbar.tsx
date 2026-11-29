@@ -3,24 +3,28 @@ import { useEffect, useState } from 'react';
 interface NavbarProps {
   favoritesCount: number;
   historyCount: number;
+  downloadsCount: number;
   activeView: string;
   onNavigateHome: () => void;
   onNavigateSection: (sectionId: string) => void;
   onOpenSearch: () => void;
   onOpenSports: () => void;
   onOpenHistory: () => void;
+  onOpenDownloads: () => void;
   onOpenFavorites: () => void;
 }
 
 export function Navbar({
   favoritesCount,
   historyCount,
+  downloadsCount,
   activeView,
   onNavigateHome,
   onNavigateSection,
   onOpenSearch,
   onOpenSports,
   onOpenHistory,
+  onOpenDownloads,
   onOpenFavorites,
 }: NavbarProps) {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -42,8 +46,10 @@ export function Navbar({
         isHome ? 'fixed top-0 inset-x-0' : 'sticky top-0'
       } z-40 transition-colors duration-200 ${
         isScrolled
-          ? 'bg-[#0B0A0C]/90 backdrop-blur-md'
-          : 'bg-transparent'
+          ? 'bg-[#0B0A0C]/92 backdrop-blur-md'
+          : isHome
+          ? 'bg-gradient-to-b from-[#0B0A0C]/65 to-transparent'
+          : 'bg-[#0B0A0C]'
       }`}
     >
       <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3.5 sm:px-6 sm:py-4 lg:gap-8 lg:px-10">
@@ -59,7 +65,7 @@ export function Navbar({
         {/* Zone 2: Concise single-line navigation links */}
         <nav
           aria-label="Primary Navigation"
-          className="hidden md:flex items-center gap-6 lg:gap-7 text-sm font-medium text-[#E4DDD5]"
+          className="hidden md:flex items-center gap-4 lg:gap-6 text-sm font-medium text-[#E4DDD5]"
         >
           <button
             type="button"
@@ -116,6 +122,20 @@ export function Navbar({
               </span>
             )}
           </button>
+          <button
+            type="button"
+            onClick={onOpenDownloads}
+            className={`inline-flex items-center gap-1 hover:text-[#F6F2EC] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B57] rounded-sm drop-shadow-sm ${
+              activeView === 'downloads' ? 'text-[#FF6B57]' : ''
+            }`}
+          >
+            <span>Downloads</span>
+            {downloadsCount > 0 && (
+              <span className="font-mono text-xs text-[#B3ACA3] tabular-nums">
+                ({downloadsCount})
+              </span>
+            )}
+          </button>
         </nav>
 
         {/* Zone 3: Single Primary Action */}
@@ -135,7 +155,7 @@ export function Navbar({
         </div>
       </div>
 
-      {/* Responsive Mobile Navigation Strip (prevents 320px-640px header crowding/overflow) */}
+      {/* Responsive Mobile Navigation Strip */}
       <nav
         aria-label="Mobile Navigation"
         className="cinema-rail-scroll flex items-center gap-2 overflow-x-auto px-4 pb-2.5 md:hidden"
@@ -185,6 +205,20 @@ export function Navbar({
           <span>History</span>
           {historyCount > 0 && (
             <span className="font-mono text-[11px] tabular-nums">({historyCount})</span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={onOpenDownloads}
+          className={`inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-lg border px-3 py-1 text-xs font-medium backdrop-blur-sm whitespace-nowrap cursor-pointer ${
+            activeView === 'downloads'
+              ? 'border-[#FF6B57] bg-[#FF6B57]/20 text-[#FF806E]'
+              : 'border-[#F6F2EC]/18 bg-[#0B0A0C]/55 text-[#E4DDD5]'
+          }`}
+        >
+          <span>Downloads</span>
+          {downloadsCount > 0 && (
+            <span className="font-mono text-[11px] tabular-nums">({downloadsCount})</span>
           )}
         </button>
       </nav>

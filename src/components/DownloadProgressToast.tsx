@@ -26,14 +26,15 @@ export function DownloadProgressToast() {
     return subscribeDownloads(setItems);
   }, []);
 
-  if (items.length === 0) return null;
+  const visibleItems = items.filter((item) => item.showInToast);
+  if (visibleItems.length === 0) return null;
 
   return (
     <div
       aria-live="polite"
       className="fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2.5 px-4 sm:px-0"
     >
-      {items.map((item) => {
+      {visibleItems.map((item) => {
         const percent =
           item.totalBytes && item.totalBytes > 0
             ? Math.min(100, Math.round((item.loadedBytes / item.totalBytes) * 100))

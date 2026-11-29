@@ -1,5 +1,5 @@
 import { apiUrl, rewriteApiAssetUrl } from './apiConfig';
-import { startDownload } from './downloadManager';
+import { startDownload, type StartDownloadMetadata } from './downloadManager';
 import type {
   CatalogResponse,
   EpisodeItem,
@@ -237,16 +237,30 @@ export function buildCaptionVttUrl(rawUrl: string): string {
 export function triggerFileDownload(
   rawUrl: string,
   title: string,
-  options?: { resumable?: boolean }
+  options?: StartDownloadMetadata
 ) {
   void startDownload(rawUrl, title, options);
 }
 
 export async function resolveAndDownloadMovie(movie: Movie): Promise<void> {
-  const resumable = movie.sourceKind === 'amd2' || movie.id.startsWith('yc_');
+  const resumable = movie.sourceKind === 'amd2' || movie.id.startsWith('yc_') || movie.id.startsWith('ax_');
+  const sourceMeta = {
+    movieId: movie.id,
+    type: movie.type,
+    detailPath: movie.detailPath,
+    season: movie.type === 'series' ? 1 : undefined,
+    episode: movie.type === 'series' ? 1 : undefined,
+  };
+  const subtitle = movie.vjName ?? (movie.type === 'series' ? 'S01 E01' : movie.quality);
+
   const direct = movie.downloadUrl ?? movie.videoUrl;
   if (direct) {
-    void startDownload(direct, movie.title, { resumable });
+    void startDownload(direct, movie.title, {
+      resumable,
+      movie,
+      subtitle,
+      sourceMeta,
+    });
     return;
   }
 
@@ -259,7 +273,12 @@ export async function resolveAndDownloadMovie(movie: Movie): Promise<void> {
   });
   const target = resolved.downloadUrl ?? resolved.streamUrl;
   if (target) {
-    void startDownload(target, movie.title, { resumable });
+    void startDownload(target, movie.title, {
+      resumable,
+      movie,
+      subtitle,
+      sourceMeta,
+    });
   }
 }
 

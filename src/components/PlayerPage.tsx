@@ -175,7 +175,23 @@ export function PlayerPage({
     }
     const target = downloadUrl ?? streamUrl;
     if (target) {
-      triggerFileDownload(target, downloadFilenameBase, { resumable: isResumableYoCinema });
+      const epSubtitle = currentEpisode
+        ? `S${String(currentEpisode.seasonNumber).padStart(2, '0')} E${String(
+            currentEpisode.episodeNumber
+          ).padStart(2, '0')}`
+        : activeMovie.vjName ?? activeMovie.quality;
+      triggerFileDownload(target, downloadFilenameBase, {
+        resumable: isResumableYoCinema,
+        movie: activeMovie,
+        subtitle: epSubtitle,
+        sourceMeta: {
+          movieId: activeMovie.id,
+          type: activeMovie.type,
+          detailPath: activeMovie.detailPath,
+          season: currentEpisode?.seasonNumber,
+          episode: currentEpisode?.episodeNumber,
+        },
+      });
     }
   };
 
